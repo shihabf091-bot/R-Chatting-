@@ -471,13 +471,27 @@
         padding: 0 clamp(12px, 3vw, 24px);
       }
 
+      .brand-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        flex-shrink: 1;
+      }
+
+      .brand-group .brand {
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
       .chat-header-inner {
         width: 100%;
         max-width: 960px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 10px;
+        min-width: 0;
       }
 
       .chat-header-right {
@@ -520,9 +534,37 @@
         align-items: center;
         gap: 8px;
         min-width: 0;
+        flex: 1;
         white-space: nowrap;
         overflow: hidden;
+      }
+
+      #statusText {
+        min-width: 0;
+        overflow: hidden;
         text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .online-count-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(52, 211, 153, 0.28);
+        background-color: rgba(52, 211, 153, 0.1);
+        color: #86efac;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.3;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      #stopBtn,
+      #nextBtn {
+        flex-shrink: 0;
       }
 
       .status-dot {
@@ -1519,27 +1561,31 @@
 
       @media (max-width: 600px) {
         .chat-header {
-          height: 54px;
-          padding: 0 10px;
+          height: 56px;
+          padding: 0 8px;
         }
 
-        .brand {
-          font-size: 17px;
-        }
-
-        .chat-header-right {
+        .chat-header-inner {
           gap: 6px;
         }
 
+        .brand {
+          font-size: 16px;
+        }
+
+        .chat-header-right {
+          gap: 4px;
+        }
+
         .chat-header-right .btn {
-          min-height: 44px;
-          padding: 8px 12px;
-          font-size: 13px;
+          min-height: 38px;
+          padding: 6px 10px;
+          font-size: 12.5px;
         }
 
         .chat-header-right .btn-icon {
-          width: 44px;
-          height: 44px;
+          width: 36px;
+          height: 38px;
           padding: 0;
         }
 
@@ -1567,7 +1613,7 @@
         .report-btn,
         .friends-btn,
         .add-friend-btn {
-          width: 44px;
+          width: 36px;
           padding: 0;
         }
 
@@ -1905,6 +1951,18 @@
         flex-shrink: 0;
       }
 
+      .online-count-badge.compact {
+        min-height: 24px;
+        padding: 3px 8px;
+        font-size: 11px;
+        gap: 5px;
+      }
+
+      .online-count-badge.compact .online-count-dot {
+        width: 6px;
+        height: 6px;
+      }
+
       @media (max-width: 520px) {
         .landing-header {
           flex-wrap: wrap;
@@ -1915,13 +1973,48 @@
           flex-wrap: wrap;
         }
         .online-count-badge {
-          min-height: 28px;
-          padding: 4px 8px;
+          min-height: 26px;
+          padding: 3px 8px;
           font-size: 11.5px;
         }
       }
 
       @media (max-width: 480px) {
+        .chat-header .brand-group {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 2px;
+        }
+        .chat-header .brand {
+          font-size: 14.5px;
+          line-height: 1.1;
+        }
+        .online-count-badge.compact {
+          min-height: 18px;
+          padding: 1px 6px;
+          font-size: 10px;
+          gap: 4px;
+        }
+        .online-count-badge.compact .online-count-dot {
+          width: 5px;
+          height: 5px;
+          box-shadow: none;
+        }
+        .chat-header-right .btn-icon,
+        .chat-header-right .report-btn,
+        .chat-header-right .friends-btn,
+        .chat-header-right .add-friend-btn {
+          width: 34px;
+          min-width: 34px;
+          height: 36px;
+          min-height: 36px;
+        }
+        .chat-header-right #stopBtn,
+        .chat-header-right #nextBtn {
+          padding: 6px 9px;
+          min-height: 36px;
+          font-size: 12px;
+        }
         .install-app-btn span {
           display: inline;
         }
@@ -1949,8 +2042,8 @@
       <!-- ==================== LANDING SCREEN ==================== -->
       <div id="landingScreen" class="landing">
         <header class="landing-header">
-          <a href="#" class="brand" id="landingBrandLink">R Chatting</a>
-          <div class="header-actions-group">
+          <div class="brand-group">
+            <a href="#" class="brand" id="landingBrandLink">R Chatting</a>
             <span
               id="onlineCountBadge"
               class="online-count-badge hidden"
@@ -1960,6 +2053,8 @@
               <span class="online-count-dot" aria-hidden="true"></span>
               <span id="onlineCountText">0 online</span>
             </span>
+          </div>
+          <div class="header-actions-group">
             <button type="button" class="header-link" id="landingFriendsBtn">
               <span id="landingFriendsLabel">Friends</span>
               <span id="landingFriendsBadge" class="unread-badge hidden" aria-hidden="true"></span>
@@ -2085,9 +2180,20 @@
       <div id="chatScreen" class="chat-screen hidden" aria-live="polite">
         <header class="chat-header">
           <div class="chat-header-inner">
-            <button type="button" class="brand" id="chatBrandBtn" title="Return to home">
-              R Chatting
-            </button>
+            <div class="brand-group">
+              <button type="button" class="brand" id="chatBrandBtn" title="Return to home">
+                R Chatting
+              </button>
+              <span
+                id="chatOnlineCountBadge"
+                class="online-count-badge compact hidden"
+                aria-live="polite"
+                title="Online users right now"
+              >
+                <span class="online-count-dot" aria-hidden="true"></span>
+                <span id="chatOnlineCountText">0 online</span>
+              </span>
+            </div>
 
             <div class="chat-header-right">
               <button
@@ -2224,6 +2330,7 @@
           <div class="status-label">
             <span id="statusDot" class="status-dot searching" aria-hidden="true"></span>
             <span id="statusText">Finding a stranger...</span>
+            <span id="onlineCount" class="online-count-pill" aria-live="polite" title="Online users right now">0 online</span>
             <span id="partnerGenderBadge" class="gender-badge anonymous hidden" aria-label="Partner gender badge">Anonymous</span>
           </div>
           <span id="sessionTimer" class="session-timer hidden">00:00</span>
@@ -3265,6 +3372,8 @@
       const openSetupBtn = document.getElementById("openSetupBtn");
       const onlineCountBadge = document.getElementById("onlineCountBadge");
       const onlineCountText = document.getElementById("onlineCountText");
+      const chatOnlineCountBadge = document.getElementById("chatOnlineCountBadge");
+      const chatOnlineCountText = document.getElementById("chatOnlineCountText");
       const landingFriendsBtn = document.getElementById("landingFriendsBtn");
       const landingFriendsLabel = document.getElementById("landingFriendsLabel");
       const landingFriendsBadge = document.getElementById("landingFriendsBadge");
@@ -3310,6 +3419,7 @@
 
       const statusDot = document.getElementById("statusDot");
       const statusText = document.getElementById("statusText");
+      const onlineCountEl = document.getElementById("onlineCount");
       const partnerGenderBadge = document.getElementById("partnerGenderBadge");
       const sessionTimerEl = document.getElementById("sessionTimer");
 
@@ -3628,13 +3738,11 @@
             // Track live online / offline presence at /presence/{myId}
             const presenceRef = ref(db, `presence/${myId}`);
             onDisconnect(presenceRef)
-              .set({
-                state: "offline",
-                lastChanged: serverTimestamp()
-              })
+              .remove()
               .then(() => {
                 set(presenceRef, {
                   state: "online",
+                  lastSeen: serverTimestamp(),
                   lastChanged: serverTimestamp()
                 }).catch((err) => {
                   if (!presenceRulesWarned) {
@@ -3679,25 +3787,38 @@
         let presenceCounterReady = false;
 
         function renderOnlineUsersCount() {
-          if (!onlineCountBadge || !onlineCountText) return;
+          const pairs = [
+            [onlineCountBadge, onlineCountText],
+            [chatOnlineCountBadge, chatOnlineCountText]
+          ];
           if (!presenceCounterReady) {
-            onlineCountBadge.classList.add("hidden");
+            pairs.forEach(([badge]) => {
+              if (badge) badge.classList.add("hidden");
+            });
+            if (onlineCountEl) onlineCountEl.textContent = "0 online";
             return;
           }
           const now = Date.now();
           let count = 0;
           Object.values(latestPresenceData).forEach((entry) => {
             if (!entry || entry.state !== "online") return;
-            if (
-              typeof entry.lastChanged === "number" &&
-              now - entry.lastChanged > PRESENCE_STALE_MS
-            ) {
+            const lastTs =
+              typeof entry.lastSeen === "number"
+                ? entry.lastSeen
+                : typeof entry.lastChanged === "number"
+                  ? entry.lastChanged
+                  : null;
+            if (lastTs !== null && now - lastTs > PRESENCE_STALE_MS) {
               return;
             }
             count++;
           });
-          onlineCountText.textContent = `${count} online`;
-          onlineCountBadge.classList.remove("hidden");
+          const label = `${count} online`;
+          if (onlineCountEl) onlineCountEl.textContent = label;
+          pairs.forEach(([badge, textEl]) => {
+            if (textEl) textEl.textContent = label;
+            if (badge) badge.classList.remove("hidden");
+          });
         }
 
         onValue(
@@ -3726,6 +3847,7 @@
           if (isDbConnected && db) {
             set(ref(db, `presence/${myId}`), {
               state: "online",
+              lastSeen: serverTimestamp(),
               lastChanged: serverTimestamp()
             }).catch(() => {});
           }
