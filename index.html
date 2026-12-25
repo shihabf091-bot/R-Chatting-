@@ -2044,15 +2044,6 @@
         <header class="landing-header">
           <div class="brand-group">
             <a href="#" class="brand" id="landingBrandLink">R Chatting</a>
-            <span
-              id="onlineCountBadge"
-              class="online-count-badge hidden"
-              aria-live="polite"
-              title="Online users right now"
-            >
-              <span class="online-count-dot" aria-hidden="true"></span>
-              <span id="onlineCountText">0 online</span>
-            </span>
           </div>
           <div class="header-actions-group">
             <button type="button" class="header-link" id="landingFriendsBtn">
@@ -2184,15 +2175,6 @@
               <button type="button" class="brand" id="chatBrandBtn" title="Return to home">
                 R Chatting
               </button>
-              <span
-                id="chatOnlineCountBadge"
-                class="online-count-badge compact hidden"
-                aria-live="polite"
-                title="Online users right now"
-              >
-                <span class="online-count-dot" aria-hidden="true"></span>
-                <span id="chatOnlineCountText">0 online</span>
-              </span>
             </div>
 
             <div class="chat-header-right">
@@ -2852,6 +2834,7 @@
          ===================================================================== -->
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+      import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
       import {
         getDatabase,
         ref,
@@ -3349,10 +3332,16 @@
         });
       }
 
+      let auth = null;
+
       if (isFirebaseConfigured) {
         try {
           const app = initializeApp(firebaseConfig);
           db = getDatabase(app, firebaseConfig.databaseURL);
+          auth = getAuth(app);
+          signInAnonymously(auth).catch((err) => {
+            logDiag("warn", "Anonymous sign-in failed", err);
+          });
           logDiag("info", "Firebase initialized", {
             projectId: firebaseConfig.projectId,
             databaseURL: firebaseConfig.databaseURL
@@ -3370,10 +3359,6 @@
       const startChatBtn = document.getElementById("startChatBtn");
       const unconfiguredNotice = document.getElementById("unconfiguredNotice");
       const openSetupBtn = document.getElementById("openSetupBtn");
-      const onlineCountBadge = document.getElementById("onlineCountBadge");
-      const onlineCountText = document.getElementById("onlineCountText");
-      const chatOnlineCountBadge = document.getElementById("chatOnlineCountBadge");
-      const chatOnlineCountText = document.getElementById("chatOnlineCountText");
       const landingFriendsBtn = document.getElementById("landingFriendsBtn");
       const landingFriendsLabel = document.getElementById("landingFriendsLabel");
       const landingFriendsBadge = document.getElementById("landingFriendsBadge");
@@ -3549,7 +3534,7 @@
         }
       }
 
-      const myId = getOrCreateSessionId();
+      let myId = getOrCreateSessionId();
       let myName = getOrCreateProfileName();
       let myGender = loadGender();
       profileNameInput.value = myName;
@@ -3716,6 +3701,49 @@
         }
       }
 
+      if (auth && db) {
+        onAuthStateChanged(auth, (user) => {
+          if (user) {
+            myId = user.uid;
+            logDiag("info", `Signed in anonymously as ${myId}`);
+
+            const presenceRef = ref(db, `presence/${myId}`);
+            onDisconnect(presenceRef)
+              .remove()
+              .then(() => {
+                set(presenceRef, {
+                  state: "online",
+                  lastSeen: serverTimestamp(),
+                  lastChanged: serverTimestamp()
+                }).catch((err) => {
+                  if (!presenceRulesWarned) {
+                    presenceRulesWarned = true;
+                    logDiag("warn", "Could not update /presence", err);
+                  }
+                });
+              })
+              .catch((err) => {
+                if (!presenceRulesWarned) {
+                  presenceRulesWarned = true;
+                  logDiag("warn", "Could not register presence onDisconnect", err);
+                }
+              });
+
+            if (appState === "searching" && isInQueue) {
+              armQueueDisconnect();
+              set(ref(db, `queue/${myId}`), {
+                joinedAt: serverTimestamp(),
+                gender: myGender
+              }).catch((err) => {
+                logDiag("error", "Failed to refresh queue entry on auth state change", err);
+              });
+            }
+
+            initFriendsListeners();
+          }
+        });
+      }
+
       // Track Realtime Database connectivity to re-arm onDisconnect after drops
       if (db) {
         const connectedRef = ref(db, ".info/connected");
@@ -3735,32 +3763,22 @@
 
             if (!connected) return;
 
-            // Track live online / offline presence at /presence/{myId}
-            const presenceRef = ref(db, `presence/${myId}`);
-            onDisconnect(presenceRef)
-              .remove()
-              .then(() => {
-                set(presenceRef, {
-                  state: "online",
-                  lastSeen: serverTimestamp(),
-                  lastChanged: serverTimestamp()
-                }).catch((err) => {
-                  if (!presenceRulesWarned) {
-                    presenceRulesWarned = true;
-                    logDiag("warn", "Could not update /presence (publish updated rules if denied)", err);
-                  }
-                });
-              })
-              .catch((err) => {
-                if (!presenceRulesWarned) {
-                  presenceRulesWarned = true;
-                  logDiag("warn", "Could not register presence onDisconnect", err);
-                }
-              });
+            if (auth && auth.currentUser) {
+              const presenceRef = ref(db, `presence/${auth.currentUser.uid}`);
+              onDisconnect(presenceRef)
+                .remove()
+                .then(() => {
+                  set(presenceRef, {
+                    state: "online",
+                    lastSeen: serverTimestamp(),
+                    lastChanged: serverTimestamp()
+                  }).catch(() => {});
+                })
+                .catch(() => {});
+            }
 
             if (appState === "searching" && isInQueue) {
               armQueueDisconnect();
-              // Ensure our queue node exists after reconnect
               set(ref(db, `queue/${myId}`), {
                 joinedAt: serverTimestamp(),
                 gender: myGender
@@ -3787,15 +3805,9 @@
         let presenceCounterReady = false;
 
         function renderOnlineUsersCount() {
-          const pairs = [
-            [onlineCountBadge, onlineCountText],
-            [chatOnlineCountBadge, chatOnlineCountText]
-          ];
+          if (!onlineCountEl) return;
           if (!presenceCounterReady) {
-            pairs.forEach(([badge]) => {
-              if (badge) badge.classList.add("hidden");
-            });
-            if (onlineCountEl) onlineCountEl.textContent = "0 online";
+            onlineCountEl.textContent = "0 online";
             return;
           }
           const now = Date.now();
@@ -3813,12 +3825,7 @@
             }
             count++;
           });
-          const label = `${count} online`;
-          if (onlineCountEl) onlineCountEl.textContent = label;
-          pairs.forEach(([badge, textEl]) => {
-            if (textEl) textEl.textContent = label;
-            if (badge) badge.classList.remove("hidden");
-          });
+          onlineCountEl.textContent = `${count} online`;
         }
 
         onValue(
@@ -3835,17 +3842,17 @@
               presenceRulesWarned = true;
               logDiag(
                 "warn",
-                "Could not read /presence counter (ensure presence has .read: true in RTDB rules)",
+                "Could not read /presence counter",
                 err
               );
             }
           }
         );
 
-        // Keep own presence timestamp fresh while connected so staleness filtering stays accurate
+        // Keep own presence timestamp fresh while connected
         window.setInterval(() => {
-          if (isDbConnected && db) {
-            set(ref(db, `presence/${myId}`), {
+          if (isDbConnected && db && auth && auth.currentUser) {
+            set(ref(db, `presence/${auth.currentUser.uid}`), {
               state: "online",
               lastSeen: serverTimestamp(),
               lastChanged: serverTimestamp()
@@ -3853,15 +3860,12 @@
           }
         }, PRESENCE_HEARTBEAT_MS);
 
-        // Re-evaluate stale entries periodically even if no new RTDB writes occur
+        // Re-evaluate stale entries periodically
         window.setInterval(() => {
           if (presenceCounterReady) {
             renderOnlineUsersCount();
           }
         }, 30 * 1000);
-
-        // Start live listeners for friend requests and accepted friends list
-        initFriendsListeners();
       }
 
       // =====================================================================
